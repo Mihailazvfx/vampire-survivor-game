@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, minimum-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Vampire Survivor Mobile</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #222;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        canvas {
+            background: #333;
+            max-width: 100vw;
+            max-height: 100vh;
+            width: 100vw;
+            height: 100vh;
+            object-fit: contain;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 14px;
+            z-index: 10;
+            text-shadow: 1px 1px 2px #000;
+        }
+        
+        #mobileControls {
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+        }
+        
+        #joystick {
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            position: relative;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            touch-action: none;
+        }
+        
+        #joystickKnob {
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: none;
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+            display: none;
+            z-index: 30;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+        }
+        
+        #upgradeMenu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border: 2px solid #444;
+            border-radius: 10px;
+            color: white;
+            text-align: center;
+            display: none;
+            z-index: 30;
+            max-width: 90vw;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .upgrade-option {
+            display: block;
+            width: 100%;
+            max-width: 280px;
+            margin: 10px auto;
+            padding: 15px;
+            background: #444;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            touch-action: manipulation;
+        }
+        
+        .upgrade-option:hover, .upgrade-option:active {
+            background: #555;
+        }
+        
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            margin-top: 10px;
+            background: #444;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        
+        button:hover, button:active {
+            background: #555;
+        }
+        
+        .upgrade-info {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: white;
+            font-size: 12px;
+            z-index: 10;
+            text-shadow: 1px 1px 2px #000;
+        }
+        
+        @media (max-width: 480px) {
+            #ui, .upgrade-info {
+                font-size: 12px;
+            }
+            
+            #mobileControls {
+                bottom: 180px;
+            }
+            
+            #joystick {
+                width: 100px;
+                height: 100px;
+            }
+            
+            #joystickKnob {
+                width: 35px;
+                height: 35px;
+            }
+        }
+        
+        @media (max-height: 600px) {
+            #mobileControls {
+                bottom: 120px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui">
+            <div>Level: <span id="level">1</span></div>
+            <div>XP: <span id="xp">0</span></div>
+            <div>Health: <span id="health">100</span></div>
+            <div>Score: <span id="score">0</span></div>
+            <div>Time: <span id="time">0:00</span></div>
+            <div id="bossWarning" style="display: none; color: #ff0000; font-weight: bold; font-size: 16px; text-shadow: 2px 2px 4px #000;">🔥 BOSS LEVEL! 🔥</div>
+        </div>
+        
+        <div class="upgrade-info">
+            <div id="shieldInfo" style="display: none;">Shield: <span id="shieldTimer">0/0</span></div>
+            <div>Speed: <span id="speedLevel">1</span></div>
+            <div>Multi: <span id="multishotLevel">1</span></div>
+            <div>Pierce: <span id="piercingLevel">0</span></div>
+            <div>Wave: <span id="enemyWaveSize">2</span></div>
+            <div id="bossQueue" style="display: none;">Boss: <span id="pendingCount">0</span></div>
+        </div>
+        
+        <div id="mobileControls">
+            <div id="joystick">
+                <div id="joystickKnob"></div>
+            </div>
+        </div>
+        
+        <div id="gameOver">
+            <h2>Game Over!</h2>
+            <p>Final Score: <span id="finalScore">0</span></p>
+            <button onclick="restartGame()">Restart</button>
+        </div>
+        
+        <div id="upgradeMenu">
+            <h2>Level Up!</h2>
+            <div id="upgradeOptions"></div>
+        </div>
+    </div>
+
+    <script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Mobile-optimized canvas sizing
+function resizeCanvas() {
+    const container = document.getElementById('gameContainer');
+    const rect = container.getBoundingClientRect();
+    canvas.width = Math.floor(rect.width);
+    canvas.height = Math.floor(rect.height);
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+let gameRunning = true;
+let keys = {};
+let lastTime = 0;
+let gamePaused = false;
+
+// Mobile controls
+let joystickActive = false;
+let joystickCenter = { x: 0, y: 0 };
+let joystickInput = { x: 0, y: 0 };
+
+const game = {
+    player: {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        size: 20,
+        speed: 200,
+        baseSpeed: 200,
+        health: 100,
+        maxHealth: 100,
+        level: 1,
+        xp: 0,
+        xpToNext: 100,
+        shield: 0,
+        maxShield: 0,
+        shieldRegenTimer: 0,
+        shieldRegenDelay: 5
+    },
+    enemies: [],
+    bosses: [],
+    projectiles: [],
+    score: 0,
+    enemySpawnTimer: 0,
+    enemySpawnRate: 1500,
+    enemiesPerSpawn: 2,
+    weaponTimer: 0,
+    weaponRate: 500,
+    gameTime: 0,
+    enemyMultiplyTimer: 0,
+    upgrades: {
+        speed: 1,
+        multishot: 0,
+        piercing: 0,
+        weaponDamage: 1
+    },
+    totalUpgrades: 0,
+    bossLevel: 0,
+    pendingBossUpgrade: false,
+    pendingBossLevels: []
+};
+
+// Touch controls for joystick
+const joystick = document.getElementById('joystick');
+const joystickKnob = document.getElementById('joystickKnob');
+
+function initJoystick() {
+    const rect = joystick.getBoundingClientRect();
+    joystickCenter.x = rect.left + rect.width / 2;
+    joystickCenter.y = rect.top + rect.height / 2;
+}
+
+function handleTouch(e) {
+    e.preventDefault();
+    const touch = e.touches[0] || e.changedTouches[0];
+    if (!touch) return;
+
+    const rect = joystick.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    
+    const deltaX = touch.clientX - centerX;
+    const deltaY = touch.clientY - centerY;
+    const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+    const maxDistance = rect.width / 2 - 20;
+    
+    if (distance <= maxDistance) {
+        joystickInput.x = deltaX / maxDistance;
+        joystickInput.y = deltaY / maxDistance;
+        joystickKnob.style.left = `${50 + (deltaX / maxDistance) * 40}%`;
+        joystickKnob.style.top = `${50 + (deltaY / maxDistance) * 40}%`;
+    } else {
+        const angle = Math.atan2(deltaY, deltaX);
+        joystickInput.x = Math.cos(angle);
+        joystickInput.y = Math.sin(angle);
+        joystickKnob.style.left = `${50 + Math.cos(angle) * 40}%`;
+        joystickKnob.style.top = `${50 + Math.sin(angle) * 40}%`;
+    }
+}
+
+function resetJoystick() {
+    joystickInput.x = 0;
+    joystickInput.y = 0;
+    joystickKnob.style.left = '50%';
+    joystickKnob.style.top = '50%';
+    joystickActive = false;
+}
+
+joystick.addEventListener('touchstart', (e) => {
+    joystickActive = true;
+    handleTouch(e);
+});
+
+joystick.addEventListener('touchmove', handleTouch);
+joystick.addEventListener('touchend', resetJoystick);
+
+// Prevent scrolling and zooming
+document.addEventListener('touchstart', (e) => {
+    if (e.target.closest('#joystick') || e.target.closest('.upgrade-option') || e.target.closest('button')) {
+        return;
+    }
+    e.preventDefault();
+}, { passive: false });
+
+document.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+}, { passive: false });
+
+// Initialize joystick position
+window.addEventListener('load', initJoystick);
+window.addEventListener('resize', () => {
+    setTimeout(initJoystick, 100);
+    resizeCanvas();
+    // Update player position if outside new bounds
+    game.player.x = Math.max(game.player.size/2, Math.min(canvas.width - game.player.size/2, game.player.x));
+    game.player.y = Math.max(game.player.size/2, Math.min(canvas.height - game.player.size/2, game.player.y));
+});
+
+const upgrades = [
+    {
+        id: 'speed',
+        name: 'Speed Boost',
+        description: 'Increase movement speed by 50%',
+        apply: () => {
+            game.upgrades.speed++;
+            game.player.speed = game.player.baseSpeed * (1 + (game.upgrades.speed - 1) * 0.5);
+            game.totalUpgrades++;
+            increaseEnemyDifficulty();
+        }
+    },
+    {
+        id: 'multishot',
+        name: 'Multi-shot',
+        description: 'Fire 3+ projectiles at once',
+        apply: () => {
+            game.upgrades.multishot++;
+            game.totalUpgrades++;
+            increaseEnemyDifficulty();
+        }
+    },
+    {
+        id: 'piercing',
+        name: 'Piercing Rounds',
+        description: 'Projectiles pierce enemies',
+        apply: () => {
+            game.upgrades.piercing++;
+            game.totalUpgrades++;
+            increaseEnemyDifficulty();
+        }
+    },
+    {
+        id: 'shield',
+        name: 'Shield Upgrade',
+        description: 'Absorb 1 more hit, regen after 5s',
+        apply: () => {
+            game.player.maxShield++;
+            game.player.shield = game.player.maxShield;
+            game.totalUpgrades++;
+            increaseEnemyDifficulty();
+        }
+    },
+    {
+        id: 'damage',
+        name: 'Weapon Damage',
+        description: 'Increase weapon damage',
+        apply: () => {
+            game.upgrades.weaponDamage++;
+            game.totalUpgrades++;
+            increaseEnemyDifficulty();
+        }
+    },
+    {
+        id: 'health',
+        name: 'Max Health',
+        description: 'Increase max health by 50',
+        apply: () => {
+            game.player.maxHealth += 50;
+            game.player.health += 50;
+            game.totalUpgrades++;
+            increaseEnemyDifficulty();
+        }
+    }
+];
+
+const bossUpgrades = [
+    {
+        id: 'fireRate',
+        name: 'Rapid Fire',
+        description: 'Fire rate increased by 50%',
+        apply: () => {
+            game.weaponRate = Math.max(50, game.weaponRate * 0.5);
+        }
+    },
+    {
+        id: 'doubleShot',
+        name: 'Double Damage',
+        description: 'All weapons do double damage',
+        apply: () => {
+            game.upgrades.weaponDamage *= 2;
+        }
+    },
+    {
+        id: 'megaShield',
+        name: 'Mega Shield',
+        description: 'Shield capacity doubled',
+        apply: () => {
+            game.player.maxShield *= 2;
+            game.player.shield = game.player.maxShield;
+        }
+    },
+    {
+        id: 'superSpeed',
+        name: 'Super Speed',
+        description: 'Movement speed doubled',
+        apply: () => {
+            game.player.speed *= 1.5;
+            game.player.baseSpeed *= 1.5;
+        }
+    },
+    {
+        id: 'megaHealth',
+        name: 'Mega Health',
+        description: 'Health increased by 200',
+        apply: () => {
+            game.player.maxHealth += 200;
+            game.player.health += 200;
+        }
+    },
+    {
+        id: 'explosiveShots',
+        name: 'Explosive Shots',
+        description: 'Projectiles deal area damage',
+        apply: () => {
+            game.upgrades.weaponDamage += 3;
+            game.upgrades.piercing += 2;
+        }
+    }
+];
+
+class Boss {
+    constructor(level) {
+        this.level = level;
+        this.x = canvas.width + 50;
+        this.y = canvas.height / 2;
+        this.size = 50 + (level * 15);
+        this.speed = 25 + (level * 3);
+        
+        const baseHealth = 400 + (level * 250);
+        const upgradeMultiplier = Math.pow(1.4, game.totalUpgrades);
+        const levelMultiplier = Math.pow(1.7, level - 1);
+        this.maxHealth = Math.floor(baseHealth * upgradeMultiplier * levelMultiplier);
+        this.health = this.maxHealth;
+        
+        this.shield = level >= 2 ? Math.floor((level * 40) * Math.pow(1.2, game.totalUpgrades)) : 0;
+        this.maxShield = this.shield;
+        this.xpValue = 400 + (level * 150);
+        this.isBoss = true;
+        this.shieldRegenTimer = 0;
+        this.shieldRegenDelay = 1.5;
+        this.damage = 25 + (level * 15);
+        
+        this.armor = level * 0.08 + (game.totalUpgrades * 0.04);
+        this.maxArmor = 0.75;
+        if (this.armor > this.maxArmor) this.armor = this.maxArmor;
+    }
+
+    update(deltaTime) {
+        const dx = game.player.x - this.x;
+        const dy = game.player.y - this.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        if (distance > 0) {
+            this.x += (dx / distance) * this.speed * deltaTime;
+            this.y += (dy / distance) * this.speed * deltaTime;
+        }
+
+        if (this.shield < this.maxShield && this.maxShield > 0) {
+            this.shieldRegenTimer -= deltaTime;
+            if (this.shieldRegenTimer <= 0) {
+                const regenAmount = Math.max(4, Math.ceil(this.maxShield * 0.12));
+                this.shield = Math.min(this.maxShield, this.shield + regenAmount);
+                this.shieldRegenTimer = 0.4;
+            }
+        }
+    }
+
+    draw() {
+        if (this.maxShield > 0) {
+            ctx.strokeStyle = this.shield > 0 ? '#ffff00' : '#ff8800';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size + 6, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.fillStyle = '#990000';
+        ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+        
+        ctx.strokeStyle = '#666666';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+        
+        ctx.fillStyle = '#ffff00';
+        ctx.fillRect(this.x - this.size/3, this.y - this.size/3, this.size/1.5, this.size/1.5);
+        
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 14px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(`BOSS ${this.level}`, this.x, this.y + this.size/2 + 18);
+        
+        const barWidth = this.size + 15;
+        const barHeight = 6;
+        const healthPercent = this.health / this.maxHealth;
+        
+        ctx.fillStyle = '#000';
+        ctx.fillRect(this.x - barWidth/2 - 1, this.y - this.size/2 - 18, barWidth + 2, barHeight + 2);
+        ctx.fillStyle = '#333';
+        ctx.fillRect(this.x - barWidth/2, this.y - this.size/2 - 17, barWidth, barHeight);
+        ctx.fillStyle = '#ff0000';
+        ctx.fillRect(this.x - barWidth/2, this.y - this.size/2 - 17, barWidth * healthPercent, barHeight);
+        
+        if (this.maxShield > 0) {
+            const shieldPercent = this.shield / this.maxShield;
+            ctx.fillStyle = '#000';
+            ctx.fillRect(this.x - barWidth/2 - 1, this.y - this.size/2 - 30, barWidth + 2, barHeight + 2);
+            ctx.fillStyle = '#333';
+            ctx.fillRect(this.x - barWidth/2, this.y - this.size/2 - 29, barWidth, barHeight);
+            ctx.fillStyle = '#00ffff';
+            ctx.fillRect(this.x - barWidth/2, this.y - this.size/2 - 29, barWidth * shieldPercent, barHeight);
+        }
+    }
+
+    takeDamage(damage) {
+        const armorReduction = 1 - this.armor;
+        const reducedDamage = Math.max(1, Math.floor(damage * armorReduction));
+        
+        if (this.shield > 0) {
+            const shieldDamage = Math.max(1, Math.floor(reducedDamage * 0.3));
+            this.shield -= shieldDamage;
+            if (this.shield < 0) {
+                const overflow = Math.abs(this.shield);
+                this.shield = 0;
+                const overflowDamage = Math.max(1, Math.floor(overflow * 0.6));
+                this.health -= overflowDamage;
+            }
+            this.shieldRegenTimer = this.shieldRegenDelay;
+            return this.health <= 0;
+        } else {
+            const healthDamage = Math.max(1, Math.floor(reducedDamage * 0.6));
+            this.health -= healthDamage;
+            return this.health <= 0;
+        }
+    }
+}
+
+class Enemy {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.size = 15;
+        this.speed = 50 + Math.random() * 50;
+        this.health = 1;
+        this.xpValue = 10;
+    }
+
+    update(deltaTime) {
+        const dx = game.player.x - this.x;
+        const dy = game.player.y - this.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        if (distance > 0) {
+            this.x += (dx / distance) * this.speed * deltaTime;
+            this.y += (dy / distance) * this.speed * deltaTime;
+        }
+    }
+
+    draw() {
+        ctx.fillStyle = '#6b6bff';
+        ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+    }
+
+    takeDamage(damage) {
+        this.health -= damage;
+        return this.health <= 0;
+    }
+}
+
+class Projectile {
+    constructor(x, y, targetX, targetY, piercing = false) {
+        this.x = x;
+        this.y = y;
+        this.size = 5;
+        this.speed = 300;
+        this.damage = game.upgrades.weaponDamage;
+        this.piercing = piercing;
+        this.piercedEnemies = 0;
+        this.maxPierces = game.upgrades.piercing;
+        
+        const dx = targetX - x;
+        const dy = targetY - y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        this.vx = (dx / distance) * this.speed;
+        this.vy = (dy / distance) * this.speed;
+    }
+
+    update(deltaTime) {
+        this.x += this.vx * deltaTime;
+        this.y += this.vy * deltaTime;
+    }
+
+    draw() {
+        ctx.fillStyle = this.piercing && this.maxPierces > 0 ? '#ffff00' : '#4ecdc4';
+        ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+    }
+
+    isOffScreen() {
+        return this.x < -10 || this.x > canvas.width + 10 || 
+               this.y < -10 || this.y > canvas.height + 10;
+    }
+
+    canPierce() {
+        return this.piercing && this.piercedEnemies < this.maxPierces;
+    }
+}
+
+function handleInput(deltaTime) {
+    if (gamePaused) return;
+
+    let dx = 0;
+    let dy = 0;
+
+    // Keyboard input
+    if (keys['ArrowLeft'] || keys['a'] || keys['A']) dx -= 1;
+    if (keys['ArrowRight'] || keys['d'] || keys['D']) dx += 1;
+    if (keys['ArrowUp'] || keys['w'] || keys['W']) dy -= 1;
+    if (keys['ArrowDown'] || keys['s'] || keys['S']) dy += 1;
+
+    // Mobile joystick input
+    if (joystickActive || (Math.abs(joystickInput.x) > 0.1 || Math.abs(joystickInput.y) > 0.1)) {
+        dx += joystickInput.x;
+        dy += joystickInput.y;
+    }
+
+    if (dx !== 0 || dy !== 0) {
+        const length = Math.sqrt(dx * dx + dy * dy);
+        dx /= length;
+        dy /= length;
+
+        game.player.x += dx * game.player.speed * deltaTime;
+        game.player.y += dy * game.player.speed * deltaTime;
+
+        game.player.x = Math.max(game.player.size/2, Math.min(canvas.width - game.player.size/2, game.player.x));
+        game.player.y = Math.max(game.player.size/2, Math.min(canvas.height - game.player.size/2, game.player.y));
+    }
+}
+
+function spawnEnemy() {
+    const side = Math.floor(Math.random() * 4);
+    let x, y;
+
+    switch(side) {
+        case 0: // top
+            x = Math.random() * canvas.width;
+            y = -20;
+            break;
+        case 1: // right
+            x = canvas.width + 20;
+            y = Math.random() * canvas.height;
+            break;
+        case 2: // bottom
+            x = Math.random() * canvas.width;
+            y = canvas.height + 20;
+            break;
+        case 3: // left
+            x = -20;
+            y = Math.random() * canvas.height;
+            break;
+    }
+
+    game.enemies.push(new Enemy(x, y));
+}
+
+function spawnEnemyWave() {
+    for (let i = 0; i < game.enemiesPerSpawn; i++) {
+        spawnEnemy();
+    }
+}
+
+function fireWeapon() {
+    const allTargets = [...game.enemies, ...game.bosses];
+    
+    if (allTargets.length > 0) {
+        const sortedTargets = allTargets.slice().sort((a, b) => {
+            const distA = Math.sqrt((game.player.x - a.x) ** 2 + (game.player.y - a.y) ** 2);
+            const distB = Math.sqrt((game.player.x - b.x) ** 2 + (game.player.y - b.y) ** 2);
+            const priorityA = a.isBoss ? distA - 100 : distA;
+            const priorityB = b.isBoss ? distB - 100 : distB;
+            return priorityA - priorityB;
+        });
+
+        const shotsToFire = game.upgrades.multishot > 0 ? Math.min(2 + game.upgrades.multishot, sortedTargets.length) : 1;
+        
+        for (let i = 0; i < shotsToFire; i++) {
+            const target = sortedTargets[i];
+            const piercing = game.upgrades.piercing > 0;
+            
+            game.projectiles.push(new Projectile(
+                game.player.x, 
+                game.player.y, 
+                target.x, 
+                target.y,
+                piercing
+            ));
+        }
+    }
+}
+
+function increaseEnemyDifficulty() {
+    game.enemiesPerSpawn++;
+    spawnEnemyWave();
+}
+
+function checkCollisions() {
+    // Player-Enemy collisions
+    for (let i = game.enemies.length - 1; i >= 0; i--) {
+        const enemy = game.enemies[i];
+        const dx = game.player.x - enemy.x;
+        const dy = game.player.y - enemy.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < (game.player.size + enemy.size) / 2) {
+            if (game.player.shield > 0) {
+                game.player.shield--;
+                game.player.shieldRegenTimer = game.player.shieldRegenDelay;
+                game.enemies.splice(i, 1);
+            } else {
+                game.player.health -= 10;
+                game.enemies.splice(i, 1);
+                
+                if (game.player.health <= 0) {
+                    gameOver();
+                }
+            }
+        }
+    }
+    
+    // Player-Boss collisions
+    for (let i = game.bosses.length - 1; i >= 0; i--) {
+        const boss = game.bosses[i];
+        const dx = game.player.x - boss.x;
+        const dy = game.player.y - boss.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < (game.player.size + boss.size) / 2) {
+            if (game.player.shield > 0) {
+                game.player.shield--;
+                game.player.shieldRegenTimer = game.player.shieldRegenDelay;
+            } else {
+                game.player.health -= boss.damage;
+                
+                if (game.player.health <= 0) {
+                    gameOver();
+                }
+            }
+        }
+    }
+
+    // Projectile-Enemy collisions
+    for (let i = game.projectiles.length - 1; i >= 0; i--) {
+        const projectile = game.projectiles[i];
+        let hitTarget = false;
+        
+        for (let j = game.enemies.length - 1; j >= 0; j--) {
+            const enemy = game.enemies[j];
+            const dx = projectile.x - enemy.x;
+            const dy = projectile.y - enemy.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < (projectile.size + enemy.size) / 2) {
+                if (enemy.takeDamage(projectile.damage)) {
+                    game.score += 10;
+                    game.player.xp += enemy.xpValue;
+                    
+                    if (game.player.xp >= game.player.xpToNext) {
+                        levelUp();
+                    }
+                    
+                    game.enemies.splice(j, 1);
+                }
+
+                hitTarget = true;
+                
+                if (projectile.canPierce()) {
+                    projectile.piercedEnemies++;
+                } else {
+                    game.projectiles.splice(i, 1);
+                    break;
+                }
+            }
+        }
+        
+        if (!hitTarget || projectile.canPierce()) {
+            for (let j = game.bosses.length - 1; j >= 0; j--) {
+                const boss = game.bosses[j];
+                const dx = projectile.x - boss.x;
+                const dy = projectile.y - boss.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < (projectile.size + boss.size) / 2) {
+                    if (boss.takeDamage(projectile.damage)) {
+                        game.score += 100;
+                        game.player.xp += boss.xpValue;
+                        game.pendingBossUpgrade = true;
+                        
+                        if (game.player.xp >= game.player.xpToNext) {
+                            levelUp();
+                        }
+                        
+                        game.bosses.splice(j, 1);
+                        
+                        setTimeout(() => {
+                            checkPendingBosses();
+                        }, 1500);
+                    }
+
+                    hitTarget = true;
+                    
+                    if (projectile.canPierce()) {
+                        projectile.piercedEnemies++;
+                    } else {
+                        game.projectiles.splice(i, 1);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    game.projectiles = game.projectiles.filter(p => !p.isOffScreen());
+}
+
+function showUpgradeMenu() {
+    gamePaused = true;
+    const menu = document.getElementById('upgradeMenu');
+    const optionsDiv = document.getElementById('upgradeOptions');
+    
+    optionsDiv.innerHTML = '';
+    
+    const availableUpgrades = [...upgrades];
+    const selectedUpgrades = [];
+    
+    for (let i = 0; i < 3 && availableUpgrades.length > 0; i++) {
+        const randomIndex = Math.floor(Math.random() * availableUpgrades.length);
+        selectedUpgrades.push(availableUpgrades.splice(randomIndex, 1)[0]);
+    }
+    
+    selectedUpgrades.forEach(upgrade => {
+        const button = document.createElement('button');
+        button.className = 'upgrade-option';
+        button.innerHTML = `<strong>${upgrade.name}</strong><br>${upgrade.description}`;
+        button.onclick = () => selectUpgrade(upgrade);
+        optionsDiv.appendChild(button);
+    });
+    
+    menu.style.display = 'block';
+}
+
+function selectUpgrade(upgrade) {
+    upgrade.apply();
+    document.getElementById('upgradeMenu').style.display = 'none';
+    gamePaused = false;
+}
+
+function levelUp() {
+    game.player.level++;
+    game.player.xp -= game.player.xpToNext;
+    game.player.xpToNext = Math.floor(game.player.xpToNext * 1.2);
+    game.weaponRate = Math.max(100, game.weaponRate - 15);
+    
+    if (game.player.level % 5 === 0) {
+        handleBossLevel();
+    }
+    
+    if (game.pendingBossUpgrade) {
+        showBossUpgradeMenu();
+        game.pendingBossUpgrade = false;
+    } else {
+        showUpgradeMenu();
+    }
+}
+
+function handleBossLevel() {
+    if (game.bosses.length > 0) {
+        if (!game.pendingBossLevels.includes(game.player.level)) {
+            game.pendingBossLevels.push(game.player.level);
+            showBossPostponedMessage();
+        }
+    } else {
+        spawnBoss();
+    }
+}
+
+function checkPendingBosses() {
+    if (game.bosses.length === 0 && game.pendingBossLevels.length > 0) {
+        game.pendingBossLevels.shift();
+        setTimeout(() => {
+            if (game.bosses.length === 0) {
+                spawnBoss();
+            }
+        }, 100);
+    }
+}
+
+function showBossPostponedMessage() {
+    const warning = document.getElementById('bossWarning');
+    warning.innerHTML = `⏳ Boss Lv${game.player.level} waiting! ⏳`;
+    warning.style.display = 'block';
+    warning.style.color = '#ffaa00';
+    setTimeout(() => {
+        warning.style.display = 'none';
+    }, 3000);
+}
+
+function spawnBoss() {
+    if (game.bosses.length > 0) {
+        return;
+    }
+    
+    game.bossLevel++;
+    const boss = new Boss(game.bossLevel);
+    game.bosses.push(boss);
+    
+    const warning = document.getElementById('bossWarning');
+    warning.innerHTML = `🔥 BOSS ${game.bossLevel}! HP: ${boss.maxHealth.toLocaleString()} 🔥`;
+    warning.style.color = '#ff0000';
+    warning.style.display = 'block';
+    setTimeout(() => {
+        warning.style.display = 'none';
+    }, 4000);
+}
+
+function showBossUpgradeMenu() {
+    gamePaused = true;
+    const menu = document.getElementById('upgradeMenu');
+    const optionsDiv = document.getElementById('upgradeOptions');
+    
+    optionsDiv.innerHTML = '<h3>🏆 BOSS DEFEATED! Special upgrade:</h3>';
+    
+    const availableUpgrades = [...bossUpgrades];
+    const selectedUpgrades = [];
+    
+    for (let i = 0; i < 3 && availableUpgrades.length > 0; i++) {
+        const randomIndex = Math.floor(Math.random() * availableUpgrades.length);
+        selectedUpgrades.push(availableUpgrades.splice(randomIndex, 1)[0]);
+    }
+    
+    selectedUpgrades.forEach(upgrade => {
+        const button = document.createElement('button');
+        button.className = 'upgrade-option';
+        button.style.background = '#660066';
+        button.innerHTML = `<strong>⭐ ${upgrade.name}</strong><br>${upgrade.description}`;
+        button.onclick = () => selectUpgrade(upgrade);
+        optionsDiv.appendChild(button);
+    });
+    
+    menu.style.display = 'block';
+}
+
+function multiplyEnemies() {
+    const currentEnemyCount = game.enemies.length;
+    for (let i = 0; i < currentEnemyCount; i++) {
+        spawnEnemy();
+    }
+}
+
+function gameOver() {
+    gameRunning = false;
+    gamePaused = false;
+    document.getElementById('gameOver').style.display = 'block';
+    document.getElementById('finalScore').textContent = game.score;
+}
+
+function restartGame() {
+    gameRunning = true;
+    gamePaused = false;
+    
+    // Reset player to center of current canvas size
+    game.player = {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        size: 20,
+        speed: 200,
+        baseSpeed: 200,
+        health: 100,
+        maxHealth: 100,
+        level: 1,
+        xp: 0,
+        xpToNext: 100,
+        shield: 0,
+        maxShield: 0,
+        shieldRegenTimer: 0,
+        shieldRegenDelay: 5
+    };
+    
+    game.enemies = [];
+    game.bosses = [];
+    game.projectiles = [];
+    game.score = 0;
+    game.enemySpawnTimer = 0;
+    game.enemySpawnRate = 1500;
+    game.enemiesPerSpawn = 2;
+    game.weaponTimer = 0;
+    game.weaponRate = 500;
+    game.gameTime = 0;
+    game.enemyMultiplyTimer = 0;
+    game.upgrades = {
+        speed: 1,
+        multishot: 0,
+        piercing: 0,
+        weaponDamage: 1
+    };
+    game.totalUpgrades = 0;
+    game.bossLevel = 0;
+    game.pendingBossUpgrade = false;
+    game.pendingBossLevels = [];
+    
+    document.getElementById('gameOver').style.display = 'none';
+    document.getElementById('upgradeMenu').style.display = 'none';
+}
+
+function updateUI() {
+    document.getElementById('level').textContent = game.player.level;
+    document.getElementById('xp').textContent = `${game.player.xp}/${game.player.xpToNext}`;
+    document.getElementById('health').textContent = game.player.health;
+    document.getElementById('score').textContent = game.score;
+    
+    const minutes = Math.floor(game.gameTime / 60);
+    const seconds = Math.floor(game.gameTime % 60);
+    document.getElementById('time').textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    
+    document.getElementById('speedLevel').textContent = game.upgrades.speed;
+    document.getElementById('multishotLevel').textContent = game.upgrades.multishot > 0 ? (2 + game.upgrades.multishot) : 1;
+    document.getElementById('piercingLevel').textContent = game.upgrades.piercing;
+    document.getElementById('enemyWaveSize').textContent = game.enemiesPerSpawn;
+    
+    const shieldInfo = document.getElementById('shieldInfo');
+    if (game.player.maxShield > 0) {
+        shieldInfo.style.display = 'block';
+        document.getElementById('shieldTimer').textContent = `${game.player.shield}/${game.player.maxShield}`;
+    } else {
+        shieldInfo.style.display = 'none';
+    }
+    
+    const bossQueueDiv = document.getElementById('bossQueue');
+    const pendingCountSpan = document.getElementById('pendingCount');
+    if (game.pendingBossLevels.length > 0 || game.bosses.length > 0) {
+        bossQueueDiv.style.display = 'block';
+        pendingCountSpan.textContent = `${game.bosses.length}/${game.pendingBossLevels.length}`;
+    } else {
+        bossQueueDiv.style.display = 'none';
+    }
+}
+
+function gameLoop(currentTime) {
+    if (!gameRunning) {
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+
+    const deltaTime = (currentTime - lastTime) / 1000;
+    lastTime = currentTime;
+
+    if (!gamePaused) {
+        game.gameTime += deltaTime;
+
+        if (game.player.shield < game.player.maxShield && game.player.maxShield > 0) {
+            game.player.shieldRegenTimer -= deltaTime;
+            if (game.player.shieldRegenTimer <= 0) {
+                game.player.shield = game.player.maxShield;
+            }
+        }
+
+        game.enemyMultiplyTimer += deltaTime;
+        if (game.enemyMultiplyTimer >= 120) {
+            multiplyEnemies();
+            game.enemyMultiplyTimer = 0;
+        }
+
+        handleInput(deltaTime);
+
+        game.enemies.forEach(enemy => enemy.update(deltaTime));
+        game.bosses.forEach(boss => boss.update(deltaTime));
+        game.projectiles.forEach(projectile => projectile.update(deltaTime));
+
+        game.enemySpawnTimer += deltaTime * 1000;
+        if (game.enemySpawnTimer >= game.enemySpawnRate) {
+            spawnEnemyWave();
+            game.enemySpawnTimer = 0;
+        }
+
+        game.weaponTimer += deltaTime * 1000;
+        if (game.weaponTimer >= game.weaponRate) {
+            fireWeapon();
+            game.weaponTimer = 0;
+        }
+
+        checkCollisions();
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (game.player.maxShield > 0) {
+        ctx.strokeStyle = game.player.shield > 0 ? '#00ffff' : '#ff6600';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(game.player.x, game.player.y, game.player.size + 5, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+    
+    ctx.fillStyle = '#4ecdc4';
+    ctx.fillRect(
+        game.player.x - game.player.size/2, 
+        game.player.y - game.player.size/2, 
+        game.player.size, 
+        game.player.size
+    );
+
+    game.enemies.forEach(enemy => enemy.draw());
+    game.bosses.forEach(boss => boss.draw());
+    game.projectiles.forEach(projectile => projectile.draw());
+
+    updateUI();
+    requestAnimationFrame(gameLoop);
+}
+
+// Event listeners
+document.addEventListener('keydown', (e) => {
+    keys[e.key] = true;
+});
+
+document.addEventListener('keyup', (e) => {
+    keys[e.key] = false;
+});
+
+// Start the game
+requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
